@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数形结合的推拿手法可视化知识图谱（交互原型）</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+<style>
+  :root {
+    --bg: #F6F7F9;
+    --surface: #FFFFFF;
+    --border: #E2E8F0;
+    --primary: #1A365D;
+    --text: #1E293B;
+    --muted: #64748B;
+    --accent: #2B6CB0;
+    --soft: #F1F5F9;
+    --warn-bg: #FEF2F2;
+    --warn-fg: #991B1B;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: linear-gradient(135deg, #1A365D 0%, #244B7A 100%);
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+  .brand h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .brand p {
+    font-size: 12px;
+    color: rgba(255,255,255,0.82);
+    margin-top: 2px;
+  }
+  .kpi-strip {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .kpi {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 5px 11px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .kpi b { font-size: 14px; display: block; line-height: 1.2; }
+
+  /* Filter Toolbar */
+  .toolbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .filter-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-right: 4px;
+    min-width: 62px;
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .chip:hover { background: var(--soft); border-color: #CBD5E1; }
+  .chip.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+    font-weight: 600;
+  }
+  .chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .chip.active .dot { box-shadow: 0 0 0 1.5px rgba(255,255,255,0.75); }
+  .search-input {
+    margin-left: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    width: 190px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  /* Main Layout */
+  .main-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+    gap: 16px;
+    padding: 16px 24px 20px;
+    max-width: 1680px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 1120px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #FAFBFC;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .tab-group {
+    display: inline-flex;
+    background: var(--soft);
+    padding: 3px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 4px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .tab-btn.active {
+    background: var(--surface);
+    color: var(--primary);
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* Category Summary Banner */
+  .cat-banner {
+    display: none;
+    padding: 10px 16px;
+    background: #F8FAFC;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    gap: 14px;
+  }
+  .cat-banner.show { display: flex; flex-wrap: wrap; }
+  .cat-banner-thumb {
+    width: 120px;
+    height: 76px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .cat-banner-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .cat-banner-info { flex: 1; min-width: 200px; font-size: 12px; }
+  .cat-banner-info h3 { font-size: 13.5px; color: var(--primary); margin-bottom: 3px; }
+  .cat-stat-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+  .stat-pill {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    color: var(--text);
+  }
+
+  /* Charts Container */
+  .charts-body {
+    padding: 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .linked-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    min-height: 440px;
+  }
+  @media (max-width: 820px) {
+    .linked-grid { grid-template-columns: 1fr; }
+  }
+  .chart-box {
+    width: 100%;
+    height: 440px;
+    border: 1px solid #EEF2F7;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .chart-box.full { height: 500px; }
+  .hint-bar {
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .cdn-warning {
+    display: none;
+    background: #FFF7ED;
+    border: 1px solid #FDBA74;
+    color: #9A3412;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    margin: 12px;
+  }
+
+  /* Right Detail Panel */
+  .detail-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .detail-name {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--primary);
+  }
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 5px;
+  }
+  .badge {
+    font-size: 11.5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .badge-wuti { background: #FEF3C7; color: #92400E; border-color: #FDE68A; }
+  .badge-quad { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 12px;
+    font-size: 12px;
+    background: #F8FAFC;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .meta-item span { color: var(--muted); }
+  .meta-item b { color: var(--text); }
+
+  .section-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 12px;
+    background: #fff;
+  }
+  .section-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .section-title small {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  /* Quantitative Bars + Radar */
+  .bar-row {
+    display: grid;
+    grid-template-columns: 62px 1fr 48px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .bar-track {
+    height: 9px;
+    background: #EDF2F7;
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .radar-box { width: 100%; height: 210px; margin-top: 4px; }
+
+  /* Overlap Neighbor Badges */
+  .neighbor-wrap { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .neighbor-group { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .neighbor-btn {
+    border: 1px solid #FECACA;
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .neighbor-btn:hover { background: #FEE2E2; }
+  .neighbor-ok {
+    font-size: 11.5px;
+    color: #166534;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    padding: 3px 8px;
+    border-radius: 6px;
+    display: inline-block;
+  }
+
+  /* Media Grid (Form View) */
+  .media-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .media-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #FAFBFC;
+    display: flex;
+    flex-direction: column;
+  }
+  .media-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+    display: flex;
+    justify-content: space-between;
+  }
+  .media-stage {
+    height: 170px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    cursor: zoom-in;
+    position: relative;
+  }
+  .media-stage img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  .media-placeholder {
+    width: 100%;
+    height: 100%;
+    border: 1.5px dashed #CBD5E1;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 10px;
+    color: #64748B;
+    font-size: 11.5px;
+    background: #F8FAFC;
+    cursor: default;
+  }
+  .media-placeholder svg { width: 28px; height: 28px; stroke: #94A3B8; margin-bottom: 6px; }
+  .media-placeholder small { font-size: 10px; color: #94A3B8; margin-top: 3px; word-break: break-all; }
+
+  /* Lightbox */
+  .lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.84);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    cursor: zoom-out;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox-inner {
+    background: #fff;
+    border-radius: 12px;
+    padding: 14px;
+    max-width: 90vw;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: default;
+  }
+  .lightbox-inner img {
+    max-width: 82vw;
+    max-height: 76vh;
+    object-fit: contain;
+  }
+  .lightbox-cap {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .close-btn {
+    border: none;
+    background: var(--soft);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  footer {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 10px 20px 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>数形结合的推拿手法可视化知识图谱</h1>
+    <p>宏观数理总览（D/A/R/T 四维量化）→ 点击节点下钻 → 微观数形展示（五体简化图 + 实景动态 GIF）</p>
+  </div>
+  <div class="kpi-strip">
+    <div class="kpi"><b>6 大类 / 25 种</b>手法全谱系</div>
+    <div class="kpi"><b>98.00%</b>空间区分度</div>
+    <div class="kpi"><b>97.67%</b>时间区分度</div>
+    <div class="kpi"><b>99.67%</b>四维区分度</div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="filter-row" id="catFilters">
+    <span class="filter-label">手法大类</span>
+  </div>
+  <div class="filter-row" id="wutiFilters">
+    <span class="filter-label">五体层次</span>
+    <input type="text" id="searchBox" class="search-input" placeholder="检索手法名称（如：压法、㨰法）">
+  </div>
+</div>
+
+<main class="main-grid">
+  <!-- LEFT MACRO CANVAS -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">宏观数理总览画布</div>
+      <div class="tab-group" id="viewTabs">
+        <button class="tab-btn active" data-view="linked">双图联动</button>
+        <button class="tab-btn" data-view="spatial">空间 D×A</button>
+        <button class="tab-btn" data-view="temporal">时间 T×R</button>
+        <button class="tab-btn" data-view="3d">三维 D×A×R</button>
+      </div>
+    </div>
+
+    <div class="cat-banner" id="catBanner">
+      <div class="cat-banner-thumb" id="catBannerThumb" title="点击放大查看大类总论简化图"></div>
+      <div class="cat-banner-info" id="catBannerInfo"></div>
+    </div>
+
+    <div id="cdnWarning" class="cdn-warning">
+      提示：未检测到 ECharts 在线库（当前可能处于离线环境）。请在联网状态下打开本文件以加载交互散点图与三维视图；右侧微观详情与数形展示面板仍可正常使用。
+    </div>
+
+    <div class="charts-body">
+      <div id="linkedContainer" class="linked-grid">
+        <div id="chartSpatialLinked" class="chart-box"></div>
+        <div id="chartTemporalLinked" class="chart-box"></div>
+      </div>
+      <div id="singleContainer" style="display:none;">
+        <div id="chartSingle" class="chart-box full"></div>
+      </div>
+      <div class="hint-bar">
+        <span>交互提示：悬停或点击任意手法节点，空间与时间视图同步高亮并在右侧下钻“数-形”详情。▲ 表示存在同坐标重合。</span>
+        <span id="visibleCount">当前显示：25 / 25 种手法</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT MICRO DETAIL PANEL -->
+  <aside class="panel">
+    <div class="panel-header">
+      <div class="panel-title">微观数形详情面板</div>
+      <span style="font-size:11.5px;color:#64748B;">数据基准：sf2_data.xlsx</span>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </aside>
+</main>
+
+<footer>
+  本地目录建议：<code>index.html</code> 与 <code>简化图/</code>（14张 .jpg）、<code>实景图/</code>（4段 .gif）置于同一目录，双击打开即可交互浏览；缺失图片自动渲染占位卡。
+</footer>
+
+<!-- Lightbox Modal -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-inner" onclick="event.stopPropagation()">
+    <div class="lightbox-cap">
+      <span id="lightboxTitle">图片预览</span>
+      <button class="close-btn" onclick="closeLightbox()">关闭 ×</button>
+    </div>
+    <img id="lightboxImg" src="" alt="预览">
+  </div>
+</div>
+
+<script>
+const DB = {"categories": [{"name": "摩擦类手法总论", "catKey": "摩擦类手法", "wuti": "皮", "specificity": "产热效能", "indication": "产热效能", "depthLabel": "浅", "areaLabel": "大", "freqLabel": "快速", "strengthLabel": "弱", "D": 1.0, "A": 5.0, "R": 4.0, "T": 3.5, "n": 5, "meanD": 1.06, "sdD": 0.09, "meanA": 4.3, "sdA": 1.57, "meanR": 3.5, "sdR": 0.61, "meanT": 3.1, "sdT": 0.96, "meanDA": 0.31, "sdDA": 0.2, "simplifiedPath": "./简化图/摩擦类手法总论.jpg", "hasSimplified": true, "color": "#2B6CB0"}, {"name": "挤压类手法总论", "catKey": "挤压类手法", "wuti": "肉-筋", "specificity": "动作节律", "indication": "动作节律 (静止 vs 动能)", "depthLabel": "中", "areaLabel": "中", "freqLabel": "慢速", "strengthLabel": "中", "D": 3.5, "A": 4.0, "R": 1.5, "T": 3.5, "n": 7, "meanD": 2.71, "sdD": 0.95, "meanA": 3.29, "sdA": 1.25, "meanR": 1.71, "sdR": 0.49, "meanT": 3.5, "sdT": 0.82, "meanDA": 1.16, "sdDA": 1.27, "simplifiedPath": "./简化图/挤压类手法总论.jpg", "hasSimplified": true, "color": "#C05621"}, {"name": "摆动类手法总论", "catKey": "摆动类手法", "wuti": "脉", "specificity": "吸定点差异", "indication": "接触位点 (指/掌/肘)", "depthLabel": "中", "areaLabel": "中", "freqLabel": "中速", "strengthLabel": "中", "D": 2.0, "A": 2.0, "R": 3.0, "T": 4.5, "n": 6, "meanD": 2.0, "sdD": 0.34, "meanA": 2.0, "sdA": 1.1, "meanR": 3.0, "sdR": 0.0, "meanT": 4.42, "sdT": 0.58, "meanDA": 1.33, "sdDA": 0.75, "simplifiedPath": "./简化图/摆动类手法总论.jpg", "hasSimplified": true, "color": "#2F855A"}, {"name": "震颤类手法总论", "catKey": "震颤类手法", "wuti": "筋-骨", "specificity": "传递媒介", "indication": "传递媒介 / 波动形态", "depthLabel": "中-深", "areaLabel": "中", "freqLabel": "极快", "strengthLabel": "强", "D": 4.0, "A": 2.0, "R": 4.5, "T": 2.0, "n": 2, "meanD": 4.0, "sdD": 0.71, "meanA": 2.0, "sdA": 0.0, "meanR": 4.0, "sdR": 0.71, "meanT": 1.75, "sdT": 0.35, "meanDA": 2.0, "sdDA": 0.35, "simplifiedPath": "./简化图/震颤类手法总论.jpg", "hasSimplified": false, "color": "#B7791F"}, {"name": "叩击类手法总论", "catKey": "叩击类手法", "wuti": "筋-骨", "specificity": "波动形态", "indication": "冲击载荷 (空气 vs 肌肉)", "depthLabel": "中-深", "areaLabel": "中", "freqLabel": "中速", "strengthLabel": "强", "D": 3.5, "A": 4.0, "R": 3.5, "T": 2.0, "n": 2, "meanD": 3.25, "sdD": 1.06, "meanA": 3.75, "sdA": 1.06, "meanR": 3.75, "sdR": 0.35, "meanT": 2.25, "sdT": 0.35, "meanDA": 0.94, "sdDA": 0.55, "simplifiedPath": "./简化图/叩击类手法总论.jpg", "hasSimplified": false, "color": "#805AD5"}, {"name": "运动关节类手法总论", "catKey": "运动关节类手法", "wuti": "骨", "specificity": "运动幅度", "indication": "角速度 vs 运动幅度", "depthLabel": "深", "areaLabel": "小", "freqLabel": "极值分布", "strengthLabel": "强", "D": 5.0, "A": 1.0, "R": 3.0, "T": 1.5, "n": 3, "meanD": 4.83, "sdD": 0.29, "meanA": 1.33, "sdA": 0.58, "meanR": 4.0, "sdR": 1.73, "meanT": 1.67, "sdT": 1.15, "meanDA": 4.08, "sdDA": 1.59, "simplifiedPath": "./简化图/运动关节类手法总论.jpg", "hasSimplified": false, "color": "#C53030"}], "techniques": [{"name": "摩法", "catKey": "摩擦类手法", "wuti": "皮", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "大 (超过手掌)", "freqLabel": "快速", "strengthLabel": "弱", "specificity": "产热量最高", "indication": "脘腹冷痛、气滞", "D": 1.2, "A": 5.0, "A_raw": "5", "R": 3.5, "T": 4.5, "DA": 0.24, "S_env": 22.32, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/摩法.jpg", "hasSimplified": true, "gifPath": "./实景图/摩法.gif", "gifAltPath": "./实景图/摩法.gif", "hasGif": false, "color": "#2B6CB0"}, {"name": "擦法", "catKey": "摩擦类手法", "wuti": "皮/筋膜", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "大 (超过手掌)", "freqLabel": "快速", "strengthLabel": "弱", "specificity": "产热极值高", "indication": "陈伤、受寒、需深层透热", "D": 1.0, "A": 5.0, "A_raw": "5", "R": 4.5, "T": 2.0, "DA": 0.2, "S_env": 19.25, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/擦法.jpg", "hasSimplified": true, "gifPath": "./实景图/擦法.gif", "gifAltPath": "./实景图/擦法.gif", "hasGif": false, "color": "#2B6CB0"}, {"name": "推法", "catKey": "摩擦类手法", "wuti": "皮", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "大 (超过全掌)", "freqLabel": "快速", "strengthLabel": "弱", "specificity": "散、清、退热", "indication": "", "D": 1.1, "A": 5.0, "A_raw": "5", "R": 3.5, "T": 3.5, "DA": 0.22, "S_env": 19.55, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/推法.jpg", "hasSimplified": true, "gifPath": "./实景图/推法.gif", "gifAltPath": "./实景图/推法.gif", "hasGif": false, "color": "#2B6CB0"}, {"name": "搓法", "catKey": "摩擦类手法", "wuti": "皮", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "双侧掌根", "freqLabel": "中速", "strengthLabel": "弱", "specificity": "松筋和气", "indication": "", "D": 1.0, "A": 5.0, "A_raw": "5（2*2.5）", "R": 3.0, "T": 2.5, "DA": 0.2, "S_env": 15.0, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/搓法.jpg", "hasSimplified": true, "gifPath": "./实景图/搓法.gif", "gifAltPath": "./实景图/搓法.gif", "hasGif": false, "color": "#2B6CB0"}, {"name": "抹法", "catKey": "摩擦类手法", "wuti": "皮", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "超过手指", "freqLabel": "中速", "strengthLabel": "弱", "specificity": "头面安神止痛", "indication": "", "D": 1.0, "A": 1.5, "A_raw": "1.5", "R": 3.0, "T": 3.0, "DA": 0.67, "S_env": 9.0, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/抹法.jpg", "hasSimplified": true, "gifPath": "./实景图/抹法.gif", "gifAltPath": "./实景图/抹法.gif", "hasGif": false, "color": "#2B6CB0"}, {"name": "按法", "catKey": "挤压类手法", "wuti": "肉浅", "wutiMain": "肉", "depthLabel": "中", "areaLabel": "大（手掌）", "freqLabel": "慢速", "strengthLabel": "中", "specificity": "肉、骨", "indication": "", "D": 3.0, "A": 4.0, "A_raw": "4", "R": 2.0, "T": 4.0, "DA": 0.75, "S_env": 20.0, "quad": "Q4_低频长时 (T>3, R<3)", "simplifiedPath": "./简化图/按法.jpg", "hasSimplified": true, "gifPath": "./实景图/按法.gif", "gifAltPath": "./实景图/按法.gif", "hasGif": false, "color": "#C05621"}, {"name": "压法", "catKey": "挤压类手法", "wuti": "筋深", "wutiMain": "筋", "depthLabel": "中", "areaLabel": "大（手掌）", "freqLabel": "极慢", "strengthLabel": "强", "specificity": "肉、筋", "indication": "", "D": 3.5, "A": 4.0, "A_raw": "4", "R": 1.0, "T": 3.5, "DA": 0.88, "S_env": 16.88, "quad": "Q4_低频长时 (T>3, R<3)", "simplifiedPath": "./简化图/压法.jpg", "hasSimplified": true, "gifPath": "./实景图/压法.gif", "gifAltPath": "./实景图/压法.gif", "hasGif": true, "color": "#C05621"}, {"name": "点法", "catKey": "挤压类手法", "wuti": "筋深", "wutiMain": "筋", "depthLabel": "小", "areaLabel": "手指", "freqLabel": "极慢", "strengthLabel": "极强", "specificity": "筋、骨", "indication": "", "D": 4.0, "A": 1.0, "A_raw": "1", "R": 1.0, "T": 2.5, "DA": 4.0, "S_env": 8.75, "quad": "Q3_低频短时 (T≤3, R<3)", "simplifiedPath": "./简化图/点法.jpg", "hasSimplified": false, "gifPath": "./实景图/点法.gif", "gifAltPath": "./实景图/点法.gif", "hasGif": false, "color": "#C05621"}, {"name": "揉法", "catKey": "挤压类手法", "wuti": "脉", "wutiMain": "脉", "depthLabel": "中", "areaLabel": "大 (超过手掌)", "freqLabel": "慢速", "strengthLabel": "弱", "specificity": "轻柔", "indication": "", "D": 2.5, "A": 5.0, "A_raw": "5", "R": 2.0, "T": 5.0, "DA": 0.5, "S_env": 22.5, "quad": "Q4_低频长时 (T>3, R<3)", "simplifiedPath": "./简化图/揉法.jpg", "hasSimplified": true, "gifPath": "./实景图/揉法.gif", "gifAltPath": "./实景图/揉法.gif", "hasGif": false, "color": "#C05621"}, {"name": "捏法", "catKey": "挤压类手法", "wuti": "皮", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "中", "freqLabel": "中速", "strengthLabel": "中", "specificity": "", "indication": "", "D": 1.5, "A": 3.0, "A_raw": "3", "R": 2.0, "T": 3.0, "DA": 0.5, "S_env": 10.5, "quad": "Q3_低频短时 (T≤3, R<3)", "simplifiedPath": "./简化图/捏法.jpg", "hasSimplified": false, "gifPath": "./实景图/捏法.gif", "gifAltPath": "./实景图/捏法.gif", "hasGif": false, "color": "#C05621"}, {"name": "捏脊法", "catKey": "挤压类手法", "wuti": "皮", "wutiMain": "皮", "depthLabel": "浅", "areaLabel": "大", "freqLabel": "中速", "strengthLabel": "强", "specificity": "", "indication": "", "D": 1.5, "A": 3.0, "A_raw": "3", "R": 2.0, "T": 3.5, "DA": 0.5, "S_env": 11.38, "quad": "Q4_低频长时 (T>3, R<3)", "simplifiedPath": "./简化图/捏脊法.jpg", "hasSimplified": false, "gifPath": "./实景图/捏脊法.gif", "gifAltPath": "./实景图/捏脊法.gif", "hasGif": false, "color": "#C05621"}, {"name": "拿法", "catKey": "挤压类手法", "wuti": "肉", "wutiMain": "肉", "depthLabel": "中", "areaLabel": "大", "freqLabel": "中速", "strengthLabel": "中", "specificity": "", "indication": "", "D": 3.0, "A": 3.0, "A_raw": "3", "R": 2.0, "T": 3.0, "DA": 1.0, "S_env": 15.0, "quad": "Q3_低频短时 (T≤3, R<3)", "simplifiedPath": "./简化图/拿法.jpg", "hasSimplified": false, "gifPath": "./实景图/拿法.gif", "gifAltPath": "./实景图/拿法.gif", "hasGif": false, "color": "#C05621"}, {"name": "一指禅偏锋推法", "catKey": "摆动类手法", "wuti": "脉浅", "wutiMain": "脉", "depthLabel": "浅", "areaLabel": "小", "freqLabel": "中速", "strengthLabel": "弱", "specificity": "拇指侧面", "indication": "", "D": 1.8, "A": 1.0, "A_raw": "1", "R": 3.0, "T": 4.0, "DA": 1.8, "S_env": 12.0, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/一指禅偏锋推法.jpg", "hasSimplified": false, "gifPath": "./实景图/一指禅偏锋推法.gif", "gifAltPath": "./实景图/一指禅偏锋推法.gif", "hasGif": false, "color": "#2F855A"}, {"name": "一指禅推法", "catKey": "摆动类手法", "wuti": "脉中", "wutiMain": "脉", "depthLabel": "中", "areaLabel": "小", "freqLabel": "中速", "strengthLabel": "中", "specificity": "手指螺纹面", "indication": "", "D": 2.0, "A": 1.0, "A_raw": "1", "R": 3.0, "T": 4.5, "DA": 2.0, "S_env": 13.75, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/一指禅推法.jpg", "hasSimplified": false, "gifPath": "./实景图/一指禅推法.gif", "gifAltPath": "./实景图/一指禅推法.gif", "hasGif": false, "color": "#2F855A"}, {"name": "跪推法", "catKey": "摆动类手法", "wuti": "脉深", "wutiMain": "脉", "depthLabel": "深", "areaLabel": "小", "freqLabel": "中速", "strengthLabel": "强", "specificity": "手指指间关节", "indication": "", "D": 2.2, "A": 1.0, "A_raw": "1", "R": 3.0, "T": 3.5, "DA": 2.2, "S_env": 11.7, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/跪推法.jpg", "hasSimplified": false, "gifPath": "./实景图/跪推法.gif", "gifAltPath": "./实景图/跪推法.gif", "hasGif": false, "color": "#2F855A"}, {"name": "小鱼际㨰法", "catKey": "摆动类手法", "wuti": "脉浅", "wutiMain": "脉", "depthLabel": "浅", "areaLabel": "中", "freqLabel": "中速", "strengthLabel": "弱", "specificity": "小鱼际", "indication": "", "D": 1.5, "A": 3.0, "A_raw": "3", "R": 3.0, "T": 5.0, "DA": 0.5, "S_env": 18.0, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/小鱼际㨰法.jpg", "hasSimplified": true, "gifPath": "./实景图/小鱼际㨰法.gif", "gifAltPath": "./实景图/小鱼际滚法.gif", "hasGif": true, "color": "#2F855A"}, {"name": "拳㨰法", "catKey": "摆动类手法", "wuti": "脉浅", "wutiMain": "脉", "depthLabel": "中", "areaLabel": "中", "freqLabel": "中速", "strengthLabel": "中", "specificity": "第五掌指关节", "indication": "", "D": 2.0, "A": 3.0, "A_raw": "3", "R": 3.0, "T": 5.0, "DA": 0.67, "S_env": 20.0, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/拳㨰法.jpg", "hasSimplified": true, "gifPath": "./实景图/拳㨰法.gif", "gifAltPath": "./实景图/拳㨰法.gif", "hasGif": false, "color": "#2F855A"}, {"name": "立㨰法", "catKey": "摆动类手法", "wuti": "脉深", "wutiMain": "脉", "depthLabel": "深", "areaLabel": "中", "freqLabel": "中速", "strengthLabel": "强", "specificity": "2-5掌指关节", "indication": "", "D": 2.5, "A": 3.0, "A_raw": "3", "R": 3.0, "T": 4.5, "DA": 0.83, "S_env": 20.62, "quad": "Q1_中高/高频长时 (T>3, R≥3)", "simplifiedPath": "./简化图/立㨰法.jpg", "hasSimplified": true, "gifPath": "./实景图/立㨰法.gif", "gifAltPath": "./实景图/立㨰法.gif", "hasGif": false, "color": "#2F855A"}, {"name": "拍法", "catKey": "叩击类手法", "wuti": "筋-骨", "wutiMain": "筋", "depthLabel": "深", "areaLabel": "大", "freqLabel": "快速", "strengthLabel": "中", "specificity": "空气", "indication": "", "D": 2.5, "A": 4.5, "A_raw": "4.5", "R": 4.0, "T": 2.5, "DA": 0.56, "S_env": 22.75, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/拍法.jpg", "hasSimplified": false, "gifPath": "./实景图/拍法.gif", "gifAltPath": "./实景图/拍法.gif", "hasGif": false, "color": "#805AD5"}, {"name": "击法", "catKey": "叩击类手法", "wuti": "肉", "wutiMain": "肉", "depthLabel": "中", "areaLabel": "中", "freqLabel": "快速", "strengthLabel": "中", "specificity": "肌肉", "indication": "", "D": 4.0, "A": 3.0, "A_raw": "3", "R": 3.5, "T": 2.0, "DA": 1.33, "S_env": 18.75, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/击法.jpg", "hasSimplified": false, "gifPath": "./实景图/击法.gif", "gifAltPath": "./实景图/击法.gif", "hasGif": false, "color": "#805AD5"}, {"name": "振法", "catKey": "震颤类手法", "wuti": "筋", "wutiMain": "筋", "depthLabel": "深", "areaLabel": "中", "freqLabel": "快速", "strengthLabel": "强", "specificity": "接触振动", "indication": "症瘕积聚", "D": 3.5, "A": 2.0, "A_raw": "2", "R": 4.5, "T": 2.0, "DA": 1.75, "S_env": 16.0, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/振法.jpg", "hasSimplified": false, "gifPath": "./实景图/振法.gif", "gifAltPath": "./实景图/振法.gif", "hasGif": false, "color": "#B7791F"}, {"name": "抖法", "catKey": "震颤类手法", "wuti": "筋-骨", "wutiMain": "筋", "depthLabel": "深", "areaLabel": "中", "freqLabel": "快速", "strengthLabel": "强", "specificity": "传递振动", "indication": "凸凹关节", "D": 4.5, "A": 2.0, "A_raw": "2", "R": 3.5, "T": 1.5, "DA": 2.25, "S_env": 14.0, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/抖法.jpg", "hasSimplified": false, "gifPath": "./实景图/抖法.gif", "gifAltPath": "./实景图/抖法.gif", "hasGif": false, "color": "#B7791F"}, {"name": "摇法", "catKey": "运动关节类手法", "wuti": "筋-骨", "wutiMain": "筋", "depthLabel": "深", "areaLabel": "中", "freqLabel": "慢速", "strengthLabel": "强", "specificity": "频率慢、振幅大", "indication": "球凹关节", "D": 4.5, "A": 2.0, "A_raw": "2", "R": 2.0, "T": 3.0, "DA": 2.25, "S_env": 16.25, "quad": "Q3_低频短时 (T≤3, R<3)", "simplifiedPath": "./简化图/摇法.jpg", "hasSimplified": false, "gifPath": "./实景图/摇法.gif", "gifAltPath": "./实景图/摇法.gif", "hasGif": true, "color": "#C53030"}, {"name": "颈椎扳法", "catKey": "运动关节类手法", "wuti": "骨", "wutiMain": "骨", "depthLabel": "深", "areaLabel": "小", "freqLabel": "快速", "strengthLabel": "强", "specificity": "频率快，振幅小", "indication": "微动关节", "D": 5.0, "A": 1.0, "A_raw": "1", "R": 5.0, "T": 1.0, "DA": 5.0, "S_env": 10.0, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/颈椎扳法.jpg", "hasSimplified": false, "gifPath": "./实景图/颈椎扳法.gif", "gifAltPath": "./实景图/颈椎扳法.gif", "hasGif": false, "color": "#C53030"}, {"name": "腰椎扳法", "catKey": "运动关节类手法", "wuti": "骨", "wutiMain": "骨", "depthLabel": "深", "areaLabel": "小", "freqLabel": "快速", "strengthLabel": "强", "specificity": "频率快，振幅小", "indication": "微动关节", "D": 5.0, "A": 1.0, "A_raw": "1", "R": 5.0, "T": 1.0, "DA": 5.0, "S_env": 10.0, "quad": "Q2_高频短时 (T≤3, R≥3)", "simplifiedPath": "./简化图/腰椎扳法.jpg", "hasSimplified": false, "gifPath": "./实景图/腰椎扳法.gif", "gifAltPath": "./实景图/腰椎扳法.gif", "hasGif": true, "color": "#C53030"}], "stats": {"n": 25, "D_mean": 2.61, "D_sd": 1.32, "A_mean": 2.88, "A_sd": 1.49, "R_mean": 3.0, "R_sd": 1.09, "T_mean": 3.18, "T_sd": 1.21, "sp_r": -0.474, "sp_p": 0.0166, "tm_r": -0.483, "tm_p": 0.0144, "sp_distinct": "98.00%", "tm_distinct": "97.67%", "d3_distinct": "99.33%", "d4_distinct": "99.67%"}, "colors": {"摩擦类手法": "#2B6CB0", "挤压类手法": "#C05621", "摆动类手法": "#2F855A", "叩击类手法": "#805AD5", "震颤类手法": "#B7791F", "运动关节类手法": "#C53030"}};
+const CAT_ORDER = ["摩擦类手法", "挤压类手法", "摆动类手法", "叩击类手法", "震颤类手法", "运动关节类手法"];
+const WUTI_ORDER = ["皮", "脉", "肉", "筋", "骨"];
+
+let state = {
+  cat: "全部",
+  wuti: "全部",
+  search: "",
+  view: "linked",
+  selected: "小鱼际㨰法",
+};
+
+let chartSp = null, chartTm = null, chartSingle = null, chartRadar = null;
+
+function hasECharts() {
+  return typeof window.echarts !== "undefined";
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function buildPlaceholderHTML(kind, name, pathStr) {
+  return `<div class="media-placeholder">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+      <polyline points="21 15 16 10 5 21"></polyline>
+    </svg>
+    <strong>待补充${kind}：${escapeHtml(name)}</strong>
+    <small>${escapeHtml(pathStr)}</small>
+  </div>`;
+}
+
+function openLightbox(src, title) {
+  document.getElementById("lightboxImg").src = src;
+  document.getElementById("lightboxTitle").textContent = title;
+  document.getElementById("lightbox").classList.add("show");
+}
+function closeLightbox() {
+  document.getElementById("lightbox").classList.remove("show");
+}
+document.getElementById("lightbox").addEventListener("click", closeLightbox);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
+
+function getFilteredTechs() {
+  return DB.techniques.filter(t => {
+    if (state.cat !== "全部" && t.catKey !== state.cat) return false;
+    if (state.wuti !== "全部" && t.wutiMain !== state.wuti && !t.wuti.includes(state.wuti)) return false;
+    if (state.search.trim()) {
+      const q = state.search.trim();
+      const hit = t.name.includes(q) || t.name.replace(/㨰/g,"滚").includes(q.replace(/㨰/g,"滚")) || t.catKey.includes(q) || t.wuti.includes(q);
+      if (!hit) return false;
+    }
+    return true;
+  });
+}
+
+function getOverlapNeighbors(tech, mode) {
+  return DB.techniques.filter(o => {
+    if (o.name === tech.name) return false;
+    if (mode === "spatial") return o.D === tech.D && o.A === tech.A;
+    if (mode === "temporal") return o.T === tech.T && o.R === tech.R;
+    if (mode === "4d") return o.D === tech.D && o.A === tech.A && o.R === tech.R && o.T === tech.T;
+    return false;
+  });
+}
+
+function renderFilters() {
+  const catRow = document.getElementById("catFilters");
+  catRow.innerHTML = `<span class="filter-label">手法大类</span>`;
+  const allBtn = document.createElement("button");
+  allBtn.className = "chip" + (state.cat === "全部" ? " active" : "");
+  allBtn.textContent = "全部 (25)";
+  allBtn.onclick = () => { state.cat = "全部"; updateAll(); };
+  catRow.appendChild(allBtn);
+
+  CAT_ORDER.forEach(c => {
+    const cnt = DB.techniques.filter(t => t.catKey === c).length;
+    const btn = document.createElement("button");
+    btn.className = "chip" + (state.cat === c ? " active" : "");
+    btn.innerHTML = `<span class="dot" style="background:${DB.colors[c]}"></span>${c.replace("手法","")} (${cnt})`;
+    btn.onclick = () => { state.cat = c; updateAll(); };
+    catRow.appendChild(btn);
+  });
+
+  const wutiRow = document.getElementById("wutiFilters");
+  const searchEl = document.getElementById("searchBox");
+  wutiRow.innerHTML = `<span class="filter-label">五体层次</span>`;
+  const allW = document.createElement("button");
+  allW.className = "chip" + (state.wuti === "全部" ? " active" : "");
+  allW.textContent = "全部五体";
+  allW.onclick = () => { state.wuti = "全部"; updateAll(); };
+  wutiRow.appendChild(allW);
+  WUTI_ORDER.forEach(w => {
+    const cnt = DB.techniques.filter(t => t.wutiMain === w).length;
+    const btn = document.createElement("button");
+    btn.className = "chip" + (state.wuti === w ? " active" : "");
+    btn.textContent = `${w} (${cnt})`;
+    btn.onclick = () => { state.wuti = w; updateAll(); };
+    wutiRow.appendChild(btn);
+  });
+  wutiRow.appendChild(searchEl);
+}
+
+function renderCatBanner() {
+  const banner = document.getElementById("catBanner");
+  if (state.cat === "全部") {
+    banner.classList.remove("show");
+    return;
+  }
+  const catObj = DB.categories.find(c => c.catKey === state.cat);
+  if (!catObj) { banner.classList.remove("show"); return; }
+  banner.classList.add("show");
+  const thumb = document.getElementById("catBannerThumb");
+  const img = document.createElement("img");
+  img.src = catObj.simplifiedPath;
+  img.alt = catObj.name;
+  img.onerror = () => {
+    thumb.innerHTML = `<span style="font-size:10.5px;color:#64748B;text-align:center;padding:6px;">待补充总论图<br>${catObj.name}</span>`;
+    thumb.onclick = null;
+  };
+  thumb.innerHTML = "";
+  thumb.appendChild(img);
+  thumb.onclick = () => openLightbox(catObj.simplifiedPath, `${catObj.name}（大类总论简化图）`);
+
+  document.getElementById("catBannerInfo").innerHTML = `
+    <h3>${catObj.name} <span style="font-weight:400;color:#64748B;font-size:12px;">（包含 ${catObj.n} 种代表手法 · 对应五体：${catObj.wuti}）</span></h3>
+    <div style="color:#475569;">特异性：${catObj.specificity || "—"} &nbsp;|&nbsp; 主治/特征：${catObj.indication || "—"}</div>
+    <div class="cat-stat-pills">
+      <span class="stat-pill">深度 D：<b>${catObj.meanD} ± ${catObj.sdD}</b></span>
+      <span class="stat-pill">面积 A：<b>${catObj.meanA} ± ${catObj.sdA}</b></span>
+      <span class="stat-pill">频率 R：<b>${catObj.meanR} ± ${catObj.sdR}</b></span>
+      <span class="stat-pill">时长 T：<b>${catObj.meanT} ± ${catObj.sdT}</b></span>
+      <span class="stat-pill">压强代理 D/A：<b>${catObj.meanDA} ± ${catObj.sdDA}</b></span>
+    </div>`;
+}
+
+function make2DOption(techs, mode) {
+  const isSpatial = mode === "spatial";
+  const xKey = isSpatial ? "D" : "T";
+  const yKey = isSpatial ? "A" : "R";
+
+  // Build overlap count map
+  const cntMap = {};
+  DB.techniques.forEach(t => {
+    const k = `${t[xKey]},${t[yKey]}`;
+    cntMap[k] = (cntMap[k] || 0) + 1;
+  });
+
+  // Tiny deterministic offset for visual separation of overlapping nodes
+  const idxMap = {};
+  const seriesData = techs.map(t => {
+    const k = `${t[xKey]},${t[yKey]}`;
+    const total = cntMap[k];
+    const idx = idxMap[k] || 0;
+    idxMap[k] = idx + 1;
+    let dx = 0, dy = 0;
+    if (total === 2) { dx = idx === 0 ? -0.05 : 0.05; }
+    else if (total >= 3) {
+      const ang = (idx / total) * Math.PI * 2;
+      dx = Math.cos(ang) * 0.06; dy = Math.sin(ang) * 0.06;
+    }
+    const isSel = t.name === state.selected;
+    return {
+      name: t.name,
+      value: [t[xKey] + dx, t[yKey] + dy, t.D, t.A, t.R, t.T, t.DA],
+      tech: t,
+      symbol: total > 1 ? "triangle" : "circle",
+      symbolSize: isSel ? 19 : (total > 1 ? 13 : 12),
+      itemStyle: {
+        color: t.color,
+        borderColor: isSel ? "#0F172A" : "#FFFFFF",
+        borderWidth: isSel ? 2.5 : 1.3,
+        shadowBlur: isSel ? 12 : 0,
+        shadowColor: isSel ? "rgba(15,23,42,0.45)" : "transparent",
+      },
+      label: {
+        show: true,
+        position: "top",
+        formatter: isSel ? `★ ${t.name}` : t.name,
+        fontSize: isSel ? 11.5 : 10,
+        fontWeight: isSel ? 700 : 500,
+        color: isSel ? "#0F172A" : "#334155",
+      }
+    };
+  });
+
+  const markArea = isSpatial ? {
+    silent: true,
+    itemStyle: { opacity: 0.25 },
+    data: [
+      [{ name: "皮", xAxis: 0.6, itemStyle: { color: "#FAF3E0" } }, { xAxis: 1.5 }],
+      [{ name: "脉", xAxis: 1.5, itemStyle: { color: "#F7E7CE" } }, { xAxis: 2.5 }],
+      [{ name: "肉", xAxis: 2.5, itemStyle: { color: "#F2D5B8" } }, { xAxis: 3.5 }],
+      [{ name: "筋", xAxis: 3.5, itemStyle: { color: "#E9BF9C" } }, { xAxis: 4.5 }],
+      [{ name: "骨", xAxis: 4.5, itemStyle: { color: "#DFAA83" } }, { xAxis: 5.4 }],
+    ],
+    label: { position: "insideTop", color: "#78350F", fontSize: 10.5, fontWeight: 700 }
+  } : {
+    silent: true,
+    itemStyle: { opacity: 0.28 },
+    data: [
+      [{ name: "高频短时", xAxis: 0.6, yAxis: 3.0, itemStyle: { color: "#FEE2E2" } }, { xAxis: 3.0, yAxis: 5.5 }],
+      [{ name: "中高频长时", xAxis: 3.0, yAxis: 3.0, itemStyle: { color: "#DCFCE7" } }, { xAxis: 5.4, yAxis: 5.5 }],
+      [{ name: "低频短时", xAxis: 0.6, yAxis: 0.6, itemStyle: { color: "#F3E8FF" } }, { xAxis: 3.0, yAxis: 3.0 }],
+      [{ name: "低频长时", xAxis: 3.0, yAxis: 0.6, itemStyle: { color: "#DBEAFE" } }, { xAxis: 5.4, yAxis: 3.0 }],
+    ],
+    label: { position: "insideTopLeft", color: "#334155", fontSize: 9.5, fontWeight: 600 }
+  };
+
+  return {
+    title: {
+      text: isSpatial ? `空间二维图 (D × A)  r=${DB.stats.sp_r}, p=${DB.stats.sp_p}` : `时间二维图 (T × R)  r=${DB.stats.tm_r}, p=${DB.stats.tm_p}`,
+      left: 10, top: 6,
+      textStyle: { fontSize: 12.5, fontWeight: 700, color: "#1A365D" }
+    },
+    tooltip: {
+      trigger: "item",
+      formatter: params => {
+        const t = params.data.tech;
+        return `<div style="font-size:12px;line-height:1.5">
+          <b style="color:${t.color}">● ${t.name}</b>（${t.catKey}）<br>
+          五体：${t.wuti}<br>
+          D=${t.D} · A=${t.A} · R=${t.R} · T=${t.T}<br>
+          压强代理 D/A=${t.DA}
+        </div>`;
+      }
+    },
+    grid: { left: 46, right: 20, top: 42, bottom: 42 },
+    xAxis: {
+      name: isSpatial ? "深度 D (1~5)" : "时长 T (1~5)",
+      nameLocation: "middle", nameGap: 24,
+      min: 0.6, max: 5.4, interval: 1,
+      splitLine: { lineStyle: { color: "#EEF2F7" } }
+    },
+    yAxis: {
+      name: isSpatial ? "面积 A (1~5)" : "频率 R (1~5)",
+      nameLocation: "middle", nameGap: 30,
+      min: 0.6, max: 5.5, interval: 1,
+      splitLine: { lineStyle: { color: "#EEF2F7" } }
+    },
+    series: [{
+      type: "scatter",
+      data: seriesData,
+      markArea,
+      markLine: isSpatial ? undefined : {
+        silent: true, symbol: "none",
+        lineStyle: { type: "dashed", color: "#94A3B8", width: 1 },
+        data: [{ xAxis: 3.0 }, { yAxis: 3.0 }]
+      }
+    }]
+  };
+}
+
+function make3DOption(techs) {
+  const data = techs.map(t => ({
+    name: t.name,
+    value: [t.D, t.A, t.R, t.T, t.DA],
+    tech: t,
+    symbolSize: 8 + t.T * 4.2,
+    itemStyle: {
+      color: t.color,
+      opacity: t.name === state.selected ? 1 : 0.85,
+      borderColor: t.name === state.selected ? "#0F172A" : "#fff",
+      borderWidth: t.name === state.selected ? 2 : 0.8
+    }
+  }));
+  return {
+    title: {
+      text: "三维时空图（D × A × R，气泡大小映射刺激时长 T）",
+      left: 12, top: 8,
+      textStyle: { fontSize: 13, fontWeight: 700, color: "#1A365D" }
+    },
+    tooltip: {
+      formatter: params => {
+        const t = params.data.tech;
+        return `<b>${t.name}</b>（${t.catKey}）<br>D=${t.D}, A=${t.A}, R=${t.R}, T=${t.T}<br>五体：${t.wuti}`;
+      }
+    },
+    xAxis3D: { name: "深度 D", type: "value", min: 0.5, max: 5.5 },
+    yAxis3D: { name: "面积 A", type: "value", min: 0.5, max: 5.5 },
+    zAxis3D: { name: "频率 R", type: "value", min: 0.5, max: 5.5 },
+    grid3D: {
+      boxWidth: 100, boxDepth: 95, boxHeight: 85,
+      viewControl: { alpha: 22, beta: 38, distance: 220 },
+      light: { main: { intensity: 1.2, shadow: false }, ambient: { intensity: 0.5 } }
+    },
+    series: [{
+      type: "scatter3D",
+      data,
+      label: { show: true, formatter: p => p.data.name, fontSize: 10, color: "#1E293B" }
+    }]
+  };
+}
+
+function bindChartEvents(chart, isLinkedPartner) {
+  chart.off("click");
+  chart.off("mouseover");
+  chart.off("mouseout");
+  chart.on("click", params => {
+    if (params.data && params.data.tech) {
+      state.selected = params.data.tech.name;
+      updateCharts();
+      renderDetail();
+    }
+  });
+  if (isLinkedPartner) {
+    chart.on("mouseover", params => {
+      if (params.data && params.data.name) {
+        isLinkedPartner.dispatchAction({ type: "showTip", seriesIndex: 0, name: params.data.name });
+      }
+    });
+    chart.on("mouseout", () => {
+      isLinkedPartner.dispatchAction({ type: "hideTip" });
+    });
+  }
+}
+
+function updateCharts() {
+  if (!hasECharts()) {
+    document.getElementById("cdnWarning").style.display = "block";
+    return;
+  }
+  const techs = getFilteredTechs();
+  document.getElementById("visibleCount").textContent = `当前显示：${techs.length} / 25 种手法`;
+
+  const linkedEl = document.getElementById("linkedContainer");
+  const singleEl = document.getElementById("singleContainer");
+
+  if (state.view === "linked") {
+    linkedEl.style.display = "grid";
+    singleEl.style.display = "none";
+    if (!chartSp) chartSp = echarts.init(document.getElementById("chartSpatialLinked"));
+    if (!chartTm) chartTm = echarts.init(document.getElementById("chartTemporalLinked"));
+    chartSp.setOption(make2DOption(techs, "spatial"), true);
+    chartTm.setOption(make2DOption(techs, "temporal"), true);
+    bindChartEvents(chartSp, chartTm);
+    bindChartEvents(chartTm, chartSp);
+    setTimeout(() => { chartSp.resize(); chartTm.resize(); }, 30);
+  } else {
+    linkedEl.style.display = "none";
+    singleEl.style.display = "block";
+    if (!chartSingle) chartSingle = echarts.init(document.getElementById("chartSingle"));
+    if (state.view === "spatial") chartSingle.setOption(make2DOption(techs, "spatial"), true);
+    else if (state.view === "temporal") chartSingle.setOption(make2DOption(techs, "temporal"), true);
+    else if (state.view === "3d") chartSingle.setOption(make3DOption(techs), true);
+    bindChartEvents(chartSingle, null);
+    setTimeout(() => { chartSingle.resize(); }, 30);
+  }
+}
+
+function renderDetail() {
+  const tech = DB.techniques.find(t => t.name === state.selected) || DB.techniques[0];
+  const catObj = DB.categories.find(c => c.catKey === tech.catKey);
+  const spOv = getOverlapNeighbors(tech, "spatial");
+  const tmOv = getOverlapNeighbors(tech, "temporal");
+  const d4Ov = getOverlapNeighbors(tech, "4d");
+
+  const overlapHtml = (label, list) => {
+    if (!list.length) return `<div class="neighbor-group"><span>${label}：</span><span class="neighbor-ok">独立坐标</span></div>`;
+    return `<div class="neighbor-group"><span>${label}：</span>` +
+      list.map(o => `<button class="neighbor-btn" onclick="selectTech('${o.name}')">${o.name}</button>`).join("") + `</div>`;
+  };
+
+  const container = document.getElementById("detailBody");
+  container.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <div class="detail-name">${tech.name}</div>
+        <div class="badge-row">
+          <span class="badge" style="background:${tech.color}18;color:${tech.color};border-color:${tech.color}55">${tech.catKey}</span>
+          <span class="badge badge-wuti">五体：${tech.wuti}</span>
+          <span class="badge badge-quad">${tech.quad.replace(/^Q[1-4]_/, "")}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-item"><span>接触深度：</span><b>${tech.depthLabel || "—"}</b></div>
+      <div class="meta-item"><span>刺激面积：</span><b>${tech.areaLabel || "—"}</b></div>
+      <div class="meta-item"><span>刺激频率：</span><b>${tech.freqLabel || "—"}</b></div>
+      <div class="meta-item"><span>手法强度：</span><b>${tech.strengthLabel || "—"}</b></div>
+      <div class="meta-item" style="grid-column:1/-1"><span>手法特异性：</span><b>${tech.specificity || "—"}</b></div>
+      <div class="meta-item" style="grid-column:1/-1"><span>临床主治：</span><b>${tech.indication || "待补充"}</b></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">“数”视图：四维量化特征与重合邻近 <small>D/A 压强代理 = ${tech.DA}</small></div>
+      <div class="bar-row"><span>深度 D</span><div class="bar-track"><div class="bar-fill" style="width:${tech.D*20}%;background:${tech.color}"></div></div><b>${tech.D.toFixed(1)} / 5</b></div>
+      <div class="bar-row"><span>面积 A</span><div class="bar-track"><div class="bar-fill" style="width:${tech.A*20}%;background:${tech.color}"></div></div><b>${tech.A.toFixed(1)} / 5</b></div>
+      <div class="bar-row"><span>频率 R</span><div class="bar-track"><div class="bar-fill" style="width:${tech.R*20}%;background:${tech.color}"></div></div><b>${tech.R.toFixed(1)} / 5</b></div>
+      <div class="bar-row"><span>时长 T</span><div class="bar-track"><div class="bar-fill" style="width:${tech.T*20}%;background:${tech.color}"></div></div><b>${tech.T.toFixed(1)} / 5</b></div>
+      <div id="radarChart" class="radar-box"></div>
+      <div class="neighbor-wrap">
+        ${overlapHtml("空间重合 (D,A)", spOv)}
+        ${overlapHtml("时间重合 (T,R)", tmOv)}
+        ${d4Ov.length ? overlapHtml("四维完全重合", d4Ov) : ""}
+      </div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">“形”视图：静态简化图 × 实景动态 GIF <small>点击图片可放大</small></div>
+      <div class="media-grid">
+        <div class="media-card">
+          <div class="media-label"><span>五体分层简化图</span><span>静态符号</span></div>
+          <div class="media-stage" id="stageSimplified"></div>
+        </div>
+        <div class="media-card">
+          <div class="media-label"><span>实景动作 GIF</span><span>动态演示</span></div>
+          <div class="media-stage" id="stageGif"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Load simplified diagram with graceful fallback
+  const stageS = document.getElementById("stageSimplified");
+  const imgS = document.createElement("img");
+  imgS.src = tech.simplifiedPath;
+  imgS.alt = `${tech.name} 简化图`;
+  imgS.onerror = () => {
+    stageS.style.cursor = "default";
+    stageS.innerHTML = buildPlaceholderHTML("简化图", tech.name, tech.simplifiedPath);
+  };
+  imgS.onclick = () => openLightbox(tech.simplifiedPath, `${tech.name} — 五体分层简化图`);
+  stageS.appendChild(imgS);
+
+  // Load GIF with alias fallback (e.g. 小鱼际㨰法 -> 小鱼际滚法.gif) and graceful placeholder
+  const stageG = document.getElementById("stageGif");
+  const tryGif = (srcList, idx) => {
+    if (idx >= srcList.length) {
+      stageG.style.cursor = "default";
+      stageG.innerHTML = buildPlaceholderHTML("实景图", tech.name, tech.gifPath);
+      return;
+    }
+    const imgG = document.createElement("img");
+    imgG.src = srcList[idx];
+    imgG.alt = `${tech.name} 实景 GIF`;
+    imgG.onerror = () => { stageG.innerHTML = ""; tryGif(srcList, idx + 1); };
+    imgG.onclick = () => openLightbox(srcList[idx], `${tech.name} — 实景动作 GIF`);
+    stageG.appendChild(imgG);
+  };
+  const gifCandidates = tech.gifAltPath !== tech.gifPath ? [tech.gifAltPath, tech.gifPath] : [tech.gifPath];
+  tryGif(gifCandidates, 0);
+
+  // Render radar chart
+  if (hasECharts() && catObj) {
+    const radarEl = document.getElementById("radarChart");
+    if (chartRadar) chartRadar.dispose();
+    chartRadar = echarts.init(radarEl);
+    chartRadar.setOption({
+      tooltip: { trigger: "item" },
+      legend: { bottom: 0, textStyle: { fontSize: 10.5 } },
+      radar: {
+        radius: "62%",
+        center: ["50%", "44%"],
+        indicator: [
+          { name: "深度 D", max: 5 },
+          { name: "面积 A", max: 5 },
+          { name: "频率 R", max: 5 },
+          { name: "时长 T", max: 5 }
+        ],
+        axisName: { color: "#334155", fontSize: 11, fontWeight: 600 }
+      },
+      series: [{
+        type: "radar",
+        data: [
+          {
+            value: [tech.D, tech.A, tech.R, tech.T],
+            name: tech.name,
+            lineStyle: { color: tech.color, width: 2.2 },
+            itemStyle: { color: tech.color },
+            areaStyle: { color: tech.color, opacity: 0.22 }
+          },
+          {
+            value: [catObj.meanD, catObj.meanA, catObj.meanR, catObj.meanT],
+            name: `${tech.catKey.replace("手法","")}均值`,
+            lineStyle: { color: "#94A3B8", type: "dashed", width: 1.5 },
+            itemStyle: { color: "#94A3B8" },
+            areaStyle: { color: "#CBD5E1", opacity: 0.14 }
+          }
+        ]
+      }]
+    });
+  }
+}
+
+function selectTech(name) {
+  state.selected = name;
+  updateCharts();
+  renderDetail();
+}
+
+function updateAll() {
+  renderFilters();
+  renderCatBanner();
+  updateCharts();
+  renderDetail();
+}
+
+// Bind tabs & search
+document.querySelectorAll("#viewTabs .tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#viewTabs .tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.view = btn.dataset.view;
+    updateCharts();
+  };
+});
+
+document.getElementById("searchBox").addEventListener("input", e => {
+  state.search = e.target.value;
+  updateCharts();
+});
+
+window.addEventListener("resize", () => {
+  if (chartSp) chartSp.resize();
+  if (chartTm) chartTm.resize();
+  if (chartSingle) chartSingle.resize();
+  if (chartRadar) chartRadar.resize();
+});
+
+updateAll();
+</script>
+</body>
+</html>
